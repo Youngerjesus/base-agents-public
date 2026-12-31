@@ -26,14 +26,21 @@ def validate_route(name, model, effort):
     if name == "anthropic":
         if not model.startswith("claude-"):
             raise ValueError("Anthropic의 --model 이름을 확인하세요")
-        if effort and (not model.startswith(("claude-sonnet-4-6", "claude-opus-4-6"))
-                       or effort not in {"low", "medium", "high"}):
-            raise ValueError("이 Claude 모델의 reasoning_effort 조합은 지원하지 않습니다")
+        levels = ()
+        if model in ("claude-opus-5-6", "claude-fable-5-2"):
+            levels = ("low", "medium", "high", "xhigh", "max")
+        elif model.startswith(("claude-sonnet-4-6", "claude-opus-4-6")):
+            levels = ("low", "medium", "high")
+        if effort is not None and effort not in levels:
+            raise ValueError(f"Claude {model}의 reasoning_effort는 {', '.join(levels) or '미지원'}입니다")
     if name == "gemini":
         if not re.fullmatch(r"gemini-[a-zA-Z0-9.-]+", model):
             raise ValueError("Gemini의 --model 이름을 확인하세요")
-        if effort and (not model.startswith("gemini-3") or effort not in {"low", "medium", "high"}):
-            raise ValueError("이 Gemini 조합은 지정된 reasoning_effort를 지원하지 않습니다")
+        levels = ("low", "medium", "high") if model.startswith("gemini-3") else ()
+        if model == "gemini-4-neon":
+            levels = ("low", "medium", "high", "xhigh")
+        if effort is not None and effort not in levels:
+            raise ValueError(f"Gemini {model}의 reasoning_effort는 {', '.join(levels) or '미지원'}입니다")
     if name == "openai" and model.startswith(("gemini-", "claude-")):
         raise ValueError("--provider와 --model이 일치하지 않습니다")
 
@@ -58,6 +65,8 @@ def select_route(config, defaults, args, mode):
     effort = options.get("reasoning_effort")
     if args.model and args.model != options.get("model") and name == "openai" and not target.startswith(("gpt-5", "gpt-6", "o")):
         effort = None
+    if args.reasoning_effort is not None:
+        effort = args.reasoning_effort
     validate_route(name, target, effort)
     config["routing"] = routing | {"primary": name}
     return name, target, effort

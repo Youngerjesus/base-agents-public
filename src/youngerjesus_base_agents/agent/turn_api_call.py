@@ -7,7 +7,7 @@ import httpx
 from openai import OpenAI
 
 from ..tools.registry import ToolRegistry
-from .agent_init_fallback import Route
+from .agent_init_fallback import Route, validate_route
 from .context_compressor_summary import summary_instructions
 from .transports.base import transport, validate_history
 from .prompt_caching import cache_key
@@ -29,6 +29,10 @@ class ResponsesModel:
     fallbacks: tuple[Route, ...] = ()
     output_cap: int = 0
     prices: dict | None = None
+
+    def __post_init__(self):
+        if self.provider in ("gemini", "anthropic") and self.reasoning_effort is not None:
+            validate_route(self.provider, self.model, self.reasoning_effort)
 
     def failover(self):
         route, *tail = self.fallbacks

@@ -60,6 +60,8 @@ def show_exit_summary(current: Conversation, *, trust_project: bool | None = Non
     if getattr(current.store, "explicit_route", False):
         provider, _, model = scope.model.rpartition("/")
         args.extend(["--provider", provider or "openai", "--model", model])
+    if effort := getattr(current.store, "explicit_effort", None):
+        args.extend(["--effort", effort])
     if trust_project is not None:
         args.append("--trust-project-skills" if trust_project else "--no-trust-project-skills")
     if scope.backend == "terminal":
