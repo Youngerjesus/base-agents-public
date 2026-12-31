@@ -72,6 +72,18 @@ Set `OPENAI_API_KEY` in your environment and run `uv run python main.py`. This s
 
 To use another model, pass a callable that accepts the message history and returns text or a `ToolCall`. The [offline stock example](examples/stock_agent.py) demonstrates that interface.
 
+## Choose reasoning effort
+
+Use `/config` to inspect the effective model and effort without sending a paid request. Replace it with your question to run the model with read-only access to the directory. Set `GEMINI_API_KEY` or `GOOGLE_API_KEY` for Gemini and `ANTHROPIC_API_KEY` for Claude.
+
+```sh
+agents --live . --provider gemini --model gemini-4-neon --effort xhigh /config
+agents --live . --provider claude --model claude-opus-5-6 --effort xhigh /config
+agents --live . --provider claude --model claude-fable-5-2 --effort max /config
+```
+
+All three models accept low, medium, high and xhigh. These two Claude models also accept max. The CLI flags `--effort` and `--reasoning-effort` override the provider's reasoning_effort setting. In Python, pass `reasoning_effort="xhigh"` to `ResponsesModel` with the matching native client and `provider="gemini"` or `provider="anthropic"`.
+
 ## Ask the user with clarify
 
 Register a callback before building your agent. The callback receives all independent questions together. Your app owns the interface. This example uses free text for every answer.

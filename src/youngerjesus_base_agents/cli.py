@@ -493,6 +493,9 @@ def live_agent(stack: ExitStack, root: Path, model: str, limit: int,
 def main(argv: list[str] | None = None) -> int:
     from .agent.iteration_budget import RunSettings, UNLIMITED
     parser = argparse.ArgumentParser(prog="agents", description=__doc__)
+    parser.add_argument("--effort", "--reasoning-effort", dest="reasoning_effort",
+                        choices=("low", "medium", "high", "xhigh", "max"),
+                        help="Reasoning effort for the selected model")
     parser.add_argument("--provider", help="Model provider for this run")
     parser.add_argument("--model", help="Model to use with the selected provider")
     parser.add_argument("--run-budget", type=float, help="Time budget in seconds")
@@ -574,8 +577,8 @@ def main(argv: list[str] | None = None) -> int:
         with ExitStack() as stack:
             provider = workspace or lab or config.get("openai", {})
             if args.demo:
-                if args.provider or args.model:
-                    raise ValueError("오프라인 데모에서는 제공자와 모델을 선택하지 않습니다")
+                if args.provider or args.model or args.reasoning_effort:
+                    raise ValueError("Offline demos do not accept provider, model or effort options")
                 model = f"demo:{args.demo}"
             else:
                 from .agent.agent_init_fallback import select_route
@@ -612,6 +615,7 @@ def main(argv: list[str] | None = None) -> int:
                 primary = "openai" if args.demo else routing.get("primary", "openai")
                 scope = Scope(backend, model if primary == "openai" else f"{primary}/{model}", str(root))
                 store = stack.enter_context(open_session_db(None if ephemeral else database, scope))
+                store.explicit_effort = args.reasoning_effort
                 store.explicit_route = primary != "openai" or args.model is not None or args.provider is not None
                 if args.list_sessions:
                     list_sessions(store)

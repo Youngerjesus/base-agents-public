@@ -55,3 +55,7 @@ Use the API for application-owned tools and the CLI for local experiments. The e
 Each question has a stable ID within the call (`q0`, `q1`, …), question text, optional choices and a multi_select flag. Return an answers mapping keyed by ID and an outcome of submitted, cancelled, timed_out or undelivered. An optional notice explains the outcome. Supply strings for single answers and lists of strings for multiple selections. Blank or null means skipped. Missing keys mean unanswered. The model receives ordered responses with the original question, choices_offered, status and user_response.
 
 The terminal uses numbered choices and no automatic timeout. Apps may implement their own timeout. The package reads max_questions and max_choices from the clarify section of its bundled configuration. Override them with the settings argument to register_clarify.
+
+## Reasoning effort
+
+[Route validation](agent/agent_init_fallback.py) checks the model and effort before sending a request. [ResponsesModel](agent/turn_api_call.py) forwards the chosen effort on subsequent tool turns and summaries. [Gemini](agent/transports/gemini.py) sends thinkingConfig.thinkingLevel for Neon. [Anthropic](agent/transports/anthropic.py) uses adaptive thinking with output_config.effort for Opus 5.6 and Fable 5.2. Unsupported combinations fail without changing the requested effort.
