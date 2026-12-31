@@ -1,0 +1,37 @@
+"""모델과 실행 설정을 묶어 CLI와 Python에서 같은 루프를 사용한다."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from .agent import conversation_loop
+from .agent.context_engine import ContextEngine
+from .agent.messages import DelegationNotice, History, Model, Recorder
+from .tools.registry import ToolRegistry
+
+
+@dataclass(frozen=True)
+class AIAgent:
+    model: Model
+    max_model_calls: int
+    trace: Callable[[str], None] = print
+    registry: ToolRegistry | None = None
+    context: ContextEngine | None = None
+    max_identical_failures: int | None = None
+
+    def run_conversation(
+        self, user_message: str | DelegationNotice, *, conversation_history: History = (), record: Recorder | None = None,
+    ) -> str:
+        """완료한 대화가 있으면 이어서 한 턴을 실행한다."""
+        try:
+            return conversation_loop.run_conversation(
+                user_message, self.model, max_model_calls=self.max_model_calls, trace=self.trace,
+                max_identical_failures=self.max_identical_failures,
+                registry=self.registry, conversation_history=conversation_history, record=record, context=self.context,
+            )
+        finally:
+            if self.registry and self.registry.skills:
+                self.registry.skills.invocation = self.registry.skills.requested = ""
+            if self.registry and self.registry.gate:
+                self.registry.gate.state.end_turn()
+            if self.registry and self.registry.finish_turn:
+                self.registry.finish_turn()

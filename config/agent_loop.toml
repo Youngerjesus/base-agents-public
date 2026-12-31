@@ -1,0 +1,322 @@
+# 한 턴에 모델을 부를 수 있는 횟수. 마지막 답변도 한 번으로 센다.
+max_model_calls = 4
+
+# 같은 턴에서 동일 도구와 인자가 이만큼 실패하면 이후 같은 실행은 생략한다.
+max_identical_failures = 5
+
+# 파일·웹 조회 도구의 병렬 구간별 작업 스레드 수. 1이면 순차 실행한다.
+[tool_execution]
+max_workers = 8
+
+[cli]
+# Each capability requires an explicit choice. --live DIR is read-only.
+current_workspace = false
+terminal = false
+trust_project_skills = false
+auto_improve = false
+
+[openai]
+model = "gpt-5.4-mini"
+
+[providers.anthropic]
+model = "claude-haiku-4-5-20251001"
+max_tokens = 8192
+
+[context_models."anthropic/claude-haiku-4-5-20251001"]
+window = 200000
+output_reserve = 8192
+
+[providers.gemini]
+model = "gemini-3.1-flash-lite"
+# 두 키의 값이 다르면 api_key_env = "GEMINI_API_KEY" 또는 "GOOGLE_API_KEY"를 지정한다.
+
+[context_models."gemini/gemini-3.1-flash-lite"]
+window = 1048576
+output_reserve = 16384
+
+[prompt]
+# 지침 한 파일과 병합한 프로젝트 지침에 각각 적용하는 문자 수
+max_chars = 20000
+
+[loop_caps]
+oneshot_max_children = 2
+max_subagents = 50
+max_web_searches = 50
+
+[tool_budget]
+max_lines = 2000
+max_line_length = 2000
+stdout_bytes = 50000
+stderr_bytes = 10000
+# 결과 하나의 입력 예산 비율과 원문 문자 상한. 초과하면 state.db에 원문을 남긴다.
+fraction = 0.15
+max_chars = 100000
+preview_chars = 1500
+overflow_retries = 1
+# 도구별 문자 상한은 공통값 대신 적용한다. 입력 예산 비율은 함께 적용한다.
+per_tool = { search_files = 50000 }
+
+[context]
+# 공통 예산 기본값. 모델별 한도와 추정 단위는 context_models로 조정한다.
+window = 400000
+output_reserve = 16384
+
+[compression]
+# true이면 v2 기억 제공자의 사전 저장이 성공해야 요약을 요청한다.
+checkpoint_required = false
+# 입력 예산 중 자동 압축을 시작할 비율. 진행 중인 턴의 최신 도구 묶음도 보존한다.
+threshold = 0.50
+small_window = 512000
+small_floor = 0.75
+threshold_tokens = 0
+head_turns = 1
+tail_turns = 1
+# lean은 모델 문맥의 2.5%를 1만~2.5만 토큰으로 제한하고 압축 문턱의 절반을 넘기지 않는다.
+tail_mode = "lean"
+tail_window_share = 0.025
+tail_trigger_share = 0.50
+tail_floor = 10000
+tail_cap = 25000
+tail_min_chars = 1500
+tail_tool_rounds = 6
+# legacy 모드에서는 최소 최근 턴 외에 압축 대상과 최근 턴을 합친 토큰의 이 비율까지 보호한다.
+tail_fraction = 0.20
+prune_min_chars = 8000
+duplicate_min_chars = 512
+summary_tokens = 4096
+# 구간별 요약 입력 한도. 0이면 실제 모델 창에서 요약 출력분을 남긴다.
+chunk_input_tokens = 0
+# 현재 세션의 검색 가능한 정확한 표식과 원문 위치를 덧붙일 최대 문자 수
+anchor_chars = 7000
+# 직전 요청의 캐시 실측을 참고할 시간. 0이면 보류하지 않는다.
+cache_seconds = 300
+# 대화형 CLI 전용. 점진 모드가 우선이며 필수 체크포인트가 있으면 일반 압축을 쓴다.
+# 압축 문턱의 88%부터 사전 요약을 준비할 수 있다. 쓰지 않은 요약도 과금될 수 있다.
+prepare_ahead = true
+prepare_band = 0.12
+micro_compact = false
+micro_compact_every_n_turns = 1
+
+[recovery]
+# 결과가 다시 문맥 전체를 차지하지 않도록 페이지로 나눈다.
+page_chars = 4096
+
+[coding_lab]
+model = "gpt-6.2-sol"
+reasoning_effort = "low"
+max_model_calls = 14
+test_cpu_seconds = 0.25
+test_memory_bytes = 16777216
+
+[workspace]
+model = "gpt-6.2-sol"
+reasoning_effort = "low"
+# 명시한 max_model_calls는 부모·자손·요약·자동 후속 답변의 총 전송 한도다.
+# max_model_calls = 20
+
+[agent]
+max_turns = "unlimited"
+# budget_warning_ratio = 0.8
+# run_budget_seconds = 600
+
+[delegation]
+output_retries = 1
+max_spawn_depth = 1
+auto_resume_attempts = 1
+auto_resume_delay = 1
+allowed_models = ["gpt-5.4-mini"]
+profiles = { reader = { model = "gpt-5.4-mini", reasoning_effort = "low", toolsets = ["read_only"] } }
+# 한 호출의 자식 수와 CLI의 동시 백그라운드 묶음 수에 각각 적용한다. 남은 호출 횟수도 확인한다.
+max_concurrent_children = 10
+# 자식별 상한이다. 부모 답변 1회와 백그라운드 위임의 자동 후속 답변 1회를 별도로 확보한다.
+max_iterations = "unlimited"
+# 부모에 실제로 등록된 도구 중 이 묶음만 자식에게 허용한다. []이면 도구 없이 실행한다.
+toolsets = ["workspace"]
+# 0이면 일반 압축 비율만 적용한다. 최근 도구 요청·결과는 쌍으로 남긴다.
+compression_threshold_tokens = 0
+keep_recent_pairs = 1
+# 부모가 남긴 입력 여유의 절반 안에서 보고서 앞뒤를 보낸다. 0이면 문자 상한만 해제한다.
+max_summary_chars = 24000
+summary_headroom_fraction = 0.5
+
+# 일반 작업 세션의 격리된 Python. 한 번의 코드 실행 기준이다.
+[code_execution]
+timeout = 300
+max_tool_calls = 50
+output_bytes = 5000000
+
+[terminal]
+default_timeout = 180
+max_timeout = 300
+output_bytes = 50000
+
+[approvals]
+# manual 또는 yolo. 명시적 ask와 보호 파일은 매번 사람이 결정한다.
+mode = "manual"
+timeout_seconds = 300
+# 셸 명령 금지 패턴. 예시 ["git push --force*"]
+deny = []
+# 지침 로더가 쓰는 파일은 아래 목록에서 빼도 보호한다.
+protected_files = ["AGENTS.md", "AGENTS.override.md", "HERMES.md", "CLAUDE.md", "SOUL.md"]
+
+[approvals.tools]
+# 시작 모드에 없는 도구는 allow도 켤 수 없다.
+read_file = "allow"
+search_files = "allow"
+write_file = "allow"
+patch = "allow"
+terminal = "allow"
+execute_code = "allow"
+process_manage = "allow"
+delegate_task = "allow"
+read_delegation_result = "allow"
+read_tool_result = "allow"
+todo_list = "allow"
+session_search = "allow"
+run_tests = "allow"
+skills_list = "allow"
+skill_view = "allow"
+# 신뢰한 --workspace에서만 사용한다. allow도 지침 변경의 직접 승인을 생략하지 않는다.
+skill_manage = "ask"
+
+[background_review]
+# 대화형 작업에서 답변 후 기억·스킬 검토를 함께 제어한다. /refine은 별도 스킬 요청이다.
+enabled = true
+max_iterations = 16
+
+[skills]
+# 메인 루프 반복 누계. 0이면 자동 검토를 생략한다.
+creation_nudge_interval = 10
+# 세션에서 항상 적용할 스킬 이름. 나머지는 필요할 때 모델이 선택한다.
+auto_load = []
+disabled = []
+# 신뢰한 작업 루트의 절대 경로만 지정한다. 각 루트의 skills/를 탐색한다.
+trusted_project_dirs = []
+
+[skill_evaluation]
+max_calls_per_trial = 20
+# 017의 과제당 12~13회와 작업당 상한 20회 기준. 최종 시험은 세 버전의 실행분을 남긴다.
+max_model_calls = 300
+max_duration_seconds = 1800
+max_cost_usd = 10.0
+max_output_tokens = 4096
+final_reserve_fraction = 0.35
+max_candidates = 3
+max_stagnant = 2
+
+# 표준 단기 문맥의 입력·출력 추정치. 입력은 캐시 할인 없이 쓰기 요율까지 잡는다.
+[skill_evaluation.prices."gpt-6.2-sol"]
+input_per_million = 2.5
+output_per_million = 10.0
+
+[curator]
+interval_hours = 168
+stale_days = 14
+archive_days = 30
+
+[benchmark]
+near_duplicate = 0.92
+
+[optimization]
+# 자동 개선이 켜진 작업 폴더에 적용한다. 019의 작업별 예산도 유지한다.
+max_jobs_per_day = 2
+max_daily_cost_usd = 10.0
+min_interval_seconds = 3600
+minibatch = 2
+alpha = 0.05
+
+[memory]
+# 빈 값은 내장 기억만 사용한다. "local"은 압축 전 직접 발언을 세션별로 보관한다.
+provider = ""
+# 일반 작업 세션의 프로필 공통 기억. 각 파일의 한도는 구분자까지 포함한 문자 수다.
+# 사용자 질문 누계. 0이면 자동 기억 검토를 생략한다.
+nudge_interval = 10
+memory_enabled = true
+user_profile_enabled = true
+memory_char_limit = 2200
+user_char_limit = 1375
+# /memory approval on|off로 설정한 프로필 선택이 우선한다.
+write_approval = false
+max_consolidation_failures = 3
+
+[session_search]
+# 모델에 돌려줄 원문 발췌 크기와 개수. DB 원문은 유지한다.
+discover_limit = 3
+max_results = 10
+window = 5
+max_window = 20
+bookend = 3
+read_head = 20
+read_tail = 10
+message_chars = 2000
+anchor_chars = 4000
+preview_chars = 240
+
+[loop_guardrails]
+identical_warn = 2
+tool_warn = 3
+tool_stop = 8
+hard_stop_enabled = false
+notice_after = 2
+redirect_after = 5
+max_period = 4
+
+[api]
+continuations = 4
+codex_continuations = 3
+truncated_tool_retries = 4
+# 0이면 첫 응답에 제공자 기본 출력을 사용한다. 한도 복구는 출력 여유까지만 키운다.
+initial_output_tokens = 0
+output_step_tokens = 4096
+empty_retries = 2
+tool_repairs = 2
+# 실제 재요청도 턴 예산에서 차감한다. Retry-After가 최대 대기를 넘으면 중단한다.
+retries = 2
+base_seconds = 1
+max_wait_seconds = 30
+timeout_seconds = 120
+
+[routing]
+primary = "openai"
+# 순서대로 장애 전환할 Responses 모델. 예: [{provider="openai", model="gpt-5.4-mini"}]
+fallbacks = []
+
+# 기본 문맥 창과 출력 여유를 상속한다. 제공자/모델 혹은 모델명별로 재정의한다.
+[context_models."gpt-6.2-sol"]
+bytes_per_token = 4
+
+[context_models."gpt-5.4-mini"]
+bytes_per_token = 4
+
+[tools.tool_search]
+enabled = "auto"
+defer_tools = ["session_search", "todo_list", "process_manage"]
+max_tokens = 4000
+window_fraction = 0.05
+default_limit = 5
+max_limit = 25
+max_calls = 10
+
+[web]
+max_urls = 5
+min_chars = 2000
+default_chars = 15000
+max_chars = 500000
+store_chars = 2000000
+allowed = ["exa", "parallel", "firecrawl", "keenable", "ddgs"]
+keyless_fallback = true
+keyless_rescue = true
+cache_minutes = 20
+timeout_seconds = 30
+default_limit = 5
+max_limit = 100
+buckets = [10, 20, 50, 100]
+# search_backend = "exa"
+# extract_backend = "parallel"
+
+# 백만 토큰당 달러 추정 단가. 미지정 OpenAI 모델은 아래 예시 대신 기존 skill_evaluation.prices를 참조한다.
+# [usage.prices."openai/gpt-6.2-sol"]
+# input_per_million = 2.50
+# output_per_million = 10.00
+# cached_per_million = 2.50
+# write_per_million = 2.50
