@@ -92,6 +92,7 @@ class CLI:
     streaming: bool = False
     control: object = None
     preview: Callable[[str], None] | None = None
+    clarify_reader: Callable[[str], str] | None = None
 
     def activate(self, conversation: Conversation | None, *, refresh: bool = False) -> None:
         if registry := self.agent.registry:
@@ -738,6 +739,12 @@ def main(argv: list[str] | None = None) -> int:
                               file=sys.stderr)
                 register_todos(agent.registry, lambda: engine.session)
             cli = CLI(agent, model, stream, args.trace, conversation, page_chars)
+            if (agent.registry and conversation and not lab and not experiment
+                    and sys.stdin.isatty() and (sys.stderr.isatty() or args.question is None and _terminal_ui())):
+                from .hermes_cli.clarify_transport import ask, read_line
+                from .tools.clarify_tool import register_clarify
+                register_clarify(agent.registry, lambda form: ask(form, cli.clarify_reader or read_line),
+                                 settings=config.get("clarify", {}))
             if agent.registry:
                 from .hermes_cli.config import effective
                 agent.registry.limits = budget

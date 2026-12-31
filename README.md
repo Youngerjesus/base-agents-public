@@ -72,6 +72,29 @@ Set `OPENAI_API_KEY` in your environment and run `uv run python main.py`. This s
 
 To use another model, pass a callable that accepts the message history and returns text or a `ToolCall`. The [offline stock example](examples/stock_agent.py) demonstrates that interface.
 
+## Ask the user with clarify
+
+Register a callback before building your agent. The callback receives all independent questions together. Your app owns the interface. This example uses free text for every answer.
+
+```python
+from youngerjesus_base_agents import ToolRegistry, register_clarify
+
+
+def ask_user(questions):
+    answers = {}
+    for q in questions:
+        print(q["question"], q["choices"] or "")
+        text = input("> ").strip()
+        answers[q["qid"]] = text.split(",") if q["multi_select"] else text
+    return {"outcome": "submitted", "answers": answers}
+
+
+tools = ToolRegistry()
+register_clarify(tools, ask_user)
+```
+
+The live CLI registers this tool on an interactive terminal. Enter a number, comma-separated numbers for multiple selections, or `=text` for another choice. Enter skips a question and `/cancel` cancels the rest. Previous answers still reach the model and may be saved in history. Keep secrets out of answers. Command approval remains separate.
+
 ## Choose what the CLI can do
 
 Run `uv run agents` without arguments to see the help page. Starting a model session requires an explicit mode. A bare question is rejected before any request is sent.

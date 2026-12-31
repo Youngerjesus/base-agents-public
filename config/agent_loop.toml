@@ -8,6 +8,10 @@ max_identical_failures = 5
 [tool_execution]
 max_workers = 8
 
+[clarify]
+max_questions = 5
+max_choices = 4
+
 [cli]
 # Each capability requires an explicit choice. --live DIR is read-only.
 current_workspace = false

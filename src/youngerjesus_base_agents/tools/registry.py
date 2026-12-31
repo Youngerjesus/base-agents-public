@@ -144,6 +144,11 @@ class ToolRegistry:
     def _builtin_arguments(self, name, schema, arguments):
         if name == "read_file" and "offset" in schema["properties"]:
             arguments = {"offset": None, "limit": None} | arguments
+        if name == "clarify" and isinstance(arguments.get("questions"), list):
+            arguments = arguments | {"questions": [
+                {"choices": None, "multi_select": False} | q if isinstance(q, dict) else q
+                for q in arguments["questions"]
+            ]}
         if name == "web_extract":
             arguments = {"char_limit": None} | arguments
         if name == "web_search":

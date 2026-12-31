@@ -14,6 +14,7 @@ This guide uses [Hermes Agent at 4ff69a6](https://github.com/Youngerjesus/hermes
 
 | Step | Base Agents | Hermes reference |
 | --- | --- | --- |
+| Ask for a decision | [register_clarify](tools/clarify_tool.py) and [terminal input](hermes_cli/clarify_transport.py) | [clarify_tool](https://github.com/Youngerjesus/hermes-agent/blob/4ff69a6e0e445cd2d644103bd9c1cce5f5fb8ca0/tools/clarify_tool.py#L115) |
 | Select the CLI mode | [cli.main](cli.py) | [cli.main](https://github.com/Youngerjesus/hermes-agent/blob/4ff69a6e0e445cd2d644103bd9c1cce5f5fb8ca0/cli.py#L1728) |
 | Bind the model and tool registry | [AIAgent](run_agent.py) | [AIAgent](https://github.com/Youngerjesus/hermes-agent/blob/4ff69a6e0e445cd2d644103bd9c1cce5f5fb8ca0/run_agent.py#L216) |
 | Decide whether to call the model again | [run_conversation](agent/conversation_loop.py) | [run_conversation](https://github.com/Youngerjesus/hermes-agent/blob/4ff69a6e0e445cd2d644103bd9c1cce5f5fb8ca0/agent/conversation_loop.py#L1796) |
@@ -48,3 +49,9 @@ Use the API for application-owned tools and the CLI for local experiments. The e
 ## Verification
 
 [API tests](../../tests/test_python_api.py) check the exact result returned to the model, including the original call ID. [Loop tests](../../tests/test_loop.py) check ordering, errors and termination. These tests use deterministic model responses. The example's `--live` flag exercises a paid provider.
+
+## Clarify callback
+
+Each question has a stable ID within the call (`q0`, `q1`, …), question text, optional choices and a multi_select flag. Return an answers mapping keyed by ID and an outcome of submitted, cancelled, timed_out or undelivered. An optional notice explains the outcome. Supply strings for single answers and lists of strings for multiple selections. Blank or null means skipped. Missing keys mean unanswered. The model receives ordered responses with the original question, choices_offered, status and user_response.
+
+The terminal uses numbered choices and no automatic timeout. Apps may implement their own timeout. The package reads max_questions and max_choices from the clarify section of its bundled configuration. Override them with the settings argument to register_clarify.

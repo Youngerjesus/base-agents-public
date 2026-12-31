@@ -74,7 +74,11 @@ def run_terminal(cli: "CLI", version: str) -> int:
     position = len(history)
     draft = Document()
 
+    asking = False
+
     def placeholder():
+        if asking:
+            return [("class:muted", "답변 입력 · Enter 제출 · /cancel 취소")]
         return [("class:muted", "처리 중… /steer 지시 · /stop · Ctrl+C" if busy else "Base Agent에게 질문하세요")]
 
     editor = TextArea(
@@ -244,6 +248,17 @@ def run_terminal(cli: "CLI", version: str) -> int:
         if delta:
             app._redraw()
 
+    from .clarify_transport import read_screen
+
+    def read_answer(prompt):
+        nonlocal asking
+        asking = True
+        try:
+            return read_screen(prompt, app, transcript, editor)
+        finally:
+            asking = False
+
+    cli.clarify_reader = read_answer
     cli.preview = preview
     previous = cli.emit
     cli.emit = emit
@@ -257,6 +272,7 @@ def run_terminal(cli: "CLI", version: str) -> int:
             manager.wake = manager.display = None
         if cli.finalizer:
             cli.finalizer.review.cancel()
+        cli.clarify_reader = None
         cli.preview = None
         cli.emit = previous
         if cli.gate:

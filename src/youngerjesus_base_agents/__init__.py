@@ -5,9 +5,10 @@ from .agent.messages import Answer, FileResult, History, Model, Question, ReadFi
 from .agent.system_prompt import build_system_prompt
 from .agent.turn_api_call import ResponsesModel
 from .run_agent import AIAgent
+from .tools.clarify_tool import register_clarify
 from .tools.registry import ToolRegistry
 
 __all__ = [
     "AIAgent", "Answer", "FileResult", "History", "Model", "Question", "ReadFile", "ToolCall", "ToolErrorType", "ToolResult",
-    "TurnError", "run_turn", "ResponsesModel", "ToolRegistry", "build_system_prompt",
+    "TurnError", "run_turn", "ResponsesModel", "ToolRegistry", "register_clarify", "build_system_prompt",
 ]

@@ -16,7 +16,7 @@ TOOLSETS = {
 }
 # 복합 도구 묶음은 현재 등록된 도구를 고르기 전에 먼저 펼친다.
 BUNDLES = {"workspace": ("files", "terminal", "web", "state", "memory", "skills", "delegation")}
-KNOWN = set.union(*TOOLSETS.values()) | {"process", "tool_search", "tool_describe", "tool_call"}
+KNOWN = set.union(*TOOLSETS.values()) | {"clarify", "process", "tool_search", "tool_describe", "tool_call"}
 
 
 def select_tools(definitions, rules):
