@@ -86,6 +86,8 @@ class ContextEngine:
         if after >= size or after > self.limits.budget:
             raise TurnError("진행 중인 턴의 요약이 줄지 않았거나 입력 한도를 초과했습니다")
         memory.on_session_end(history)
+        from .transcript import record
+        record("ActiveSummary", summary=text, keep_from=recent[0].call_id)
         self.active_summary = text, recent[0].call_id
         if obs := current_turn.get():
             obs.emit("ContextCompressed", before=size, after=after, pairs=len(middle)//2, active=True)

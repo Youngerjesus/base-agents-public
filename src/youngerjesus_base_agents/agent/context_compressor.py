@@ -142,6 +142,8 @@ class ContextCompressor:
         if after > limits.budget:
             raise TurnError("압축 후에도 문맥 한도 초과 — 기존 문맥을 유지합니다")
         memory.on_session_end(original)
+        from .transcript import record
+        record("Checkpoint", summary=summary, through=candidate.through)
         chat.adopt(candidate, prompt_payload)
         if observer:
             observer.emit("ContextCompressed", before=before, after=after, through=candidate.through)

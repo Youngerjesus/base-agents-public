@@ -4,6 +4,7 @@ from dataclasses import replace
 import json
 import httpx
 
+from .. import transcript
 from ..interrupt_control import poll_stop
 from ..messages import ToolCall, TurnError
 from ..retry_utils import RateLimited, TransientError, retry_seconds
@@ -82,7 +83,13 @@ def status(response):
     code = response.status_code
     if code == 200:
         return
-    body = response.read().lower()
+    raw = response.read()
+    try:
+        detail = json.loads(raw)
+    except (ValueError, UnicodeError):
+        detail = raw.decode(errors="replace")
+    transcript.record("ModelResponse", status=code, body=detail)
+    body = raw.lower()
     if code == 401:
         from ..credential_auth_recovery import AuthenticationFailed
         raise AuthenticationFailed("모델 API 인증 실패 (HTTP 401)")
@@ -132,11 +139,22 @@ def exchange(client, url, body, timeout, preview, parse):
     if preview and observer:
         observer.emit("StreamStarted")
     try:
-        with client.stream("POST", url, json=body, timeout=timeout) as response:
+        provider = "anthropic" if url == "messages" else "gemini"
+        with (transcript.exchange(provider, body, endpoint=url),
+              client.stream("POST", url, json=body, timeout=timeout) as response):
             status(response)
-            if not preview:
+            if preview:
+                with transcript.streamed(events(response)) as chunks:
+                    answer = parse(chunks, show)
+            else:
                 response.read()
-            answer = parse(events(response) if preview else [response.json()], show)
+                try:
+                    data = response.json()
+                except ValueError:
+                    transcript.record("ModelResponse", body=response.text, malformed=True)
+                    raise
+                transcript.record("ModelResponse", body=data)
+                answer = parse([data], show)
             done = True
             return answer
     except httpx.TransportError as error:

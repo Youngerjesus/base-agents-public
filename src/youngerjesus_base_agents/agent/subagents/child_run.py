@@ -13,6 +13,7 @@ from ..retry_utils import TransientError
 from ..iteration_budget import public_limit
 from . import auto_resume, live_log
 from .results import result_entry
+from ..transcript import Transcript, TranscriptError
 
 
 def run_single_child(child: AIAgent, message: str, identifier: str, index: int, emit, stopped: Event) -> dict:
@@ -77,7 +78,14 @@ def run_single_child(child: AIAgent, message: str, identifier: str, index: int, 
                 try:
                     if stopped.is_set():
                         raise KeyboardInterrupt
-                    answer = child.run_conversation(message, conversation_history=session.history, record=session.record)
+                    log = Transcript(session.path.parent, session.parent, session.options.get("role", "leaf"),
+                                     identifier, session.options.get("owner") or "main")
+                    with log.run(session.run_id, child_session_id=session.session_id, prior_run=session.prior_run,
+                                 automatic=session.automatic, model=child.model.model):
+                        answer = child.run_conversation(message, conversation_history=session.history, record=session.record)
+                except TranscriptError:
+                    observer.reason = "transcript_error"
+                    answer = ""
                 except TransientError as error:
                     resuming = observer.reason == "api_transient" and auto_resume.can_resume(
                         child, observer, error, len(attempts), stopped, notify)

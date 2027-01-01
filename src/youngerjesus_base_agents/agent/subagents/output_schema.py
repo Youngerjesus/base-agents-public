@@ -57,6 +57,8 @@ class OutputContract:
         except (ValueError, RecursionError):
             self.errors = ["invalid_json"]
         self.valid = not self.errors
+        from ..transcript import record
+        record("Validation", draft=text, accepted=self.valid, reason=self.errors)
         if observer:
             observer.emit("SubagentSchemaChecked", valid=self.valid, retries=self.retries)
         if self.valid:

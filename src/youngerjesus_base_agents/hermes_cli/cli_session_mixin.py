@@ -48,6 +48,8 @@ def show_exit_summary(current: Conversation, *, trust_project: bool | None = Non
         return
     scope = current.store.scope
     args = ["agents"]
+    if project := getattr(current.store, "explicit_project", None):
+        args.extend(["--project-name", project])
     if scope.backend == "live":
         args.extend(["--live", scope.workspace])
     elif scope.backend in {"workspace", "terminal"}:

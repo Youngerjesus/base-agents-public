@@ -191,7 +191,10 @@ class BackgroundReview:
                 return
             with build_review_agent(self.parent, run, self.settings, self.database,
                                     partial(self._execution_scope, run)) as agent, observe_turn(observer):
-                agent.run_conversation(run.prompt, conversation_history=run.history, record=run.draft.record)
+                from .transcript import Transcript
+                log = Transcript(self.database.parent, run.draft.session_id, "review", run.identifier, "main")
+                with log.run(run.identifier, parent_turn_id=run.draft.turn_id):
+                    agent.run_conversation(run.prompt, conversation_history=run.history, record=run.draft.record)
             with self.lock:
                 if self.current is not run:
                     return

@@ -49,6 +49,11 @@ class TurnObserver:
 
     def emit(self, event: str, *, request: ReadFile | ToolCall | None = None, **fields) -> None:
         row = dict(turn_id=self.turn_id, seq=len(self.events) + 1, event=event, **fields)
+        if event in ("ModelCallCompleted", "ModelCallFailed", "ApiRetry", "ProviderSwitched",
+                     "ContextCompressed", "SubagentStarted", "SubagentFinished", "MainResponseSuperseded",
+                     "ResponseContinuation", "DelegationDispatched", "SubagentSteerMissed"):
+            from .transcript import record
+            record(event, **fields)
         if self.stream is not None:
             write_event(self.stream, row)
         self.events.append(row)

@@ -2,6 +2,7 @@
 
 from openai import APIConnectionError, APIStatusError, OpenAIError
 
+from .. import transcript
 from ..messages import TurnError
 from ..retry_utils import RateLimited, TransientError, retry_seconds
 from ..stream_delivery import receive
@@ -12,10 +13,13 @@ from ..turn_response_intake import normalize_model_response
 
 def send(client, request, preview, trace):
     try:
-        if preview and isinstance(request["input"], list):
-            response = receive(client, request, preview)
-        else:
-            response = client.responses.create(**request)
+        streaming = bool(preview and isinstance(request["input"], list))
+        body = {k: v for k, v in request.items() if k != "timeout"}
+        if streaming:
+            body["stream"] = True
+        with transcript.exchange("openai", body):
+            response = receive(client, request, preview) if streaming else client.responses.create(**request)
+            transcript.record("ModelResponse", body=response)
     except APIStatusError as error:
         if error.status_code == 401:
             from ..credential_auth_recovery import AuthenticationFailed

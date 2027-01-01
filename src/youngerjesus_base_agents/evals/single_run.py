@@ -6,6 +6,7 @@ from pathlib import Path
 import tomllib
 from typing import TextIO
 
+from ..agent.transcript import main_run, TranscriptError
 from ..agent.messages import DelegationNotice, TurnError
 from ..agent.session_persistence import Conversation
 from ..agent.turn_observer_lifecycle import EventHandler, TurnObserver, observe_turn
@@ -55,11 +56,15 @@ def single_run(
         conversation.todos = replace(committed)
     with observe_turn(observer):
         try:
-            answer = agent.run_conversation(
-                task.question,
-                conversation_history=conversation.context() if conversation else (),
-                record=partial(conversation.record, observer.turn_id) if conversation else None,
-            )
+            with main_run(conversation, observer):
+                answer = agent.run_conversation(
+                    task.question,
+                    conversation_history=conversation.context() if conversation else (),
+                    record=partial(conversation.record, observer.turn_id) if conversation else None,
+                )
+        except TranscriptError as exc:
+            observer.reason = "transcript_error"
+            answer, error = None, str(exc)
         except TurnError as exc:
             error = str(exc)
         except KeyboardInterrupt:

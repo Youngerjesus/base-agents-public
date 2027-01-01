@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 from ..tools.registry import ToolRegistry
 from .context_engine import ContextEngine
+from . import transcript
 from .context_compressor_sampling import SummaryBudget
 from . import retry_utils
 from .credential_auth_recovery import AuthenticationFailed, Credentials
@@ -50,6 +51,7 @@ def run_conversation(
             iterations = registry.iterations
         registry.iterations = iterations
         prepare_turn(registry)
+    record = transcript.recorder(record)
     user = question if isinstance(question, DelegationNotice) else Question(question)
     if record:
         record(user)
@@ -137,7 +139,7 @@ def run_conversation(
         generation = credentials.generation if isinstance(credentials, Credentials) else None
         try:
             active = continuation.request(model, context.limits if context else None)
-            reply = continuation.finish(active(request_history))
+            reply = continuation.finish(transcript.invoke(active, request_history))
             continuation = Continuation()
             hint = RetryHint()
         except EmptyResponse as error:

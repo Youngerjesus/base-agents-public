@@ -156,9 +156,14 @@ class ChildSession:
             return
         if isinstance(item, ToolResult) and not safe_text(item.content):
             item = ToolResult(item.call_id, "민감한 도구 출력은 복원하지 않습니다.", item.error_type)
+        if isinstance(item, Steer):
+            from ..transcript import record
+            record("Steer", message=item)
         self._write(type(item).__name__, asdict(item))
 
     def compressed(self, summary, tail):
+        from ..transcript import record
+        record("ChildSummary", message=summary, tail=tail)
         self._write("ChildSummary", asdict(summary) | {"tail": tail})
 
     def finish(self, entry):

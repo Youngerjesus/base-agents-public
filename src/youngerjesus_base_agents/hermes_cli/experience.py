@@ -102,7 +102,8 @@ def handle(cli, store, args):
             raise ValueError("종료된 경험이 필요합니다")
         model = cli.agent.model
         cli.emit("info", "유료 경험 분석 · 도구 이름, 상태, 스킬 이름과 종료 코드를 전송합니다.")
-        response = model.client.responses.create(
+        from ..agent.transcript import auxiliary
+        response = auxiliary(cli, "analyze",
             model=cli.model,
             reasoning={"effort": model.reasoning_effort},
             store=False,

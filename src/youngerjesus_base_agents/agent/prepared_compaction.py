@@ -16,13 +16,17 @@ def identity(chat, checkpoint, limits, model, payload):
             model.reasoning_effort, sha256(payload.encode()).digest())
 
 
-def _prepare(compressor, limits, model, session_id, payload, stream):
+def _prepare(compressor, limits, model, session_id, payload, stream, profile=None):
     observer = TurnObserver(stream)
     observer.emit("TurnStarted", model=model.model, provider=model.provider, purpose="prepared",
                   session_id=session_id, max_model_calls=1)
     with observe_turn(observer):
         try:
-            result = compressor.summarize_window(payload, limits, 1)
+            from contextlib import nullcontext
+            from .transcript import Transcript
+            log = Transcript(profile, session_id) if profile else None
+            with log.run(observer.turn_id, purpose="prepared") if log else nullcontext():
+                result = compressor.summarize_window(payload, limits, 1)
         except Exception:
             observer.reason = "compression_failed"
             observer.emit("PreparedFailed")
@@ -92,6 +96,7 @@ class PreparedCompaction:
         registry = replace(model.registry, run_budget=budget)
         worker = replace(model, registry=registry, preview=None)
         compressor = replace(engine.compressor, summarize=worker.summarize)
-        self.future = self.executor.submit(_prepare, compressor, limits, worker, chat.session_id, payload, stream)
+        self.future = self.executor.submit(_prepare, compressor, limits, worker, chat.session_id, payload, stream,
+                                           getattr(chat.store, "profile", None))
         self.key = key
         return True

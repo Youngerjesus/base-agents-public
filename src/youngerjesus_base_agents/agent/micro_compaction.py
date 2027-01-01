@@ -31,7 +31,9 @@ def after_turn(cli, budget):
     registry.run_budget = budget
     with observe_turn(observer):
         try:
-            result = engine.compress(number=SummaryBudget(1, 1), micro=True)
+            from .transcript import main_run
+            with main_run(chat, observer, "micro"):
+                result = engine.compress(number=SummaryBudget(1, 1), micro=True)
             observer.reason = "compressed" if isinstance(result, tuple) else "compression_skipped"
         except TurnError:
             observer.reason = "compression_failed"

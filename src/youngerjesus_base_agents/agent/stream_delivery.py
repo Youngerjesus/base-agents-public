@@ -21,7 +21,8 @@ def receive(client, request: dict, preview: Callable[[str], None]):
     if observer:
         observer.emit("StreamStarted")
     try:
-        with client.responses.create(**request, stream=True) as events:
+        from .transcript import streamed
+        with client.responses.create(**request, stream=True) as raw, streamed(raw) as events:
             for event in events:
                 poll_stop()
                 if event.type == "response.output_text.delta" and event.delta:
