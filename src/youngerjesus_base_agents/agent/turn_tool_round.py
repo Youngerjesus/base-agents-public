@@ -13,6 +13,7 @@ from .tool_guardrails import ToolGuardrails
 from .turn_observer_lifecycle import current_turn
 from .turn_tool_validation import validate_tool_call
 from .turn_overflow import exceeded
+from . import transcript
 
 
 def run_tool_round(
@@ -40,6 +41,7 @@ def run_tool_round(
     result = guardrails.before_call(request)
     if result is None:
         result = outcome if outcome is not None else execute_tool_call(request, registry)
+        transcript.record("ToolOutput", result=result)
         if registry and registry.is_builtin(request.name) and registry.reports and (
                 result.success or result.error_type == ToolErrorType.SUBAGENT_FAILED):
             if request.name == "delegate_task":

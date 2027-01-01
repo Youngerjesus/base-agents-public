@@ -25,6 +25,8 @@ This guide uses [Hermes Agent at 4ff69a6](https://github.com/Youngerjesus/hermes
 
 Pass a model callable to `AIAgent`. It receives a tuple of [messages](agent/messages.py). Return text to end the turn, or return a tool request to continue. The [Responses adapter](agent/turn_api_call.py) builds provider requests using [turn_request_assembly](agent/turn_request_assembly.py).
 
+[Transcript](agent/transcript.py) connects direct Python calls, CLI turns and delegated runs. Provider adapters record JSON before response normalization. Use the [extension guide](../../README.md#keep-a-transcript-when-extending-an-agent) for validation events and project profiles. Transcript files are independent of CLI replay.
+
 ## Following the data
 
 For the example question, the history grows in this order.

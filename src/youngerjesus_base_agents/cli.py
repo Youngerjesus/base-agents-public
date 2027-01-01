@@ -250,7 +250,9 @@ class CLI:
                 if registry and registry.run_settings:
                     registry.run_budget = RunBudget(self.agent.max_model_calls, registry.run_settings.run_budget_seconds)
                 try:
-                    result = engine.compress(number=SummaryBudget(1, self.agent.max_model_calls))
+                    from .agent.transcript import main_run
+                    with main_run(self.conversation, observer, "compress"):
+                        result = engine.compress(number=SummaryBudget(1, self.agent.max_model_calls))
                 finally:
                     if registry:
                         registry.run_budget = previous
@@ -496,6 +498,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--effort", "--reasoning-effort", dest="reasoning_effort",
                         choices=("low", "medium", "high", "xhigh", "max"),
                         help="Reasoning effort for the selected model")
+    parser.add_argument("--project-name", help="Project name for sessions, memory and transcripts")
     parser.add_argument("--provider", help="Model provider for this run")
     parser.add_argument("--model", help="Model to use with the selected provider")
     parser.add_argument("--run-budget", type=float, help="Time budget in seconds")
@@ -592,8 +595,8 @@ def main(argv: list[str] | None = None) -> int:
             if workspace:
                 backend = "terminal" if args.terminal else "workspace"
             root = (args.workspace or args.coding_lab or args.live or Path.cwd()).resolve()
-            home = os.environ.get("HERMES_CLONE_HOME") or "~/.hermes_clone"
-            database = Path(home).expanduser() / "state.db"
+            from .paths import cli_home
+            database = cli_home(root, args.project_name) / "state.db"
             # 도구는 숨김 폴더에 들어갈 수 없다. 홈에서 실행해도 기본 DB는 격리된다.
             db_path = database.resolve()
             if not args.demo and db_path.is_relative_to(root):
@@ -615,6 +618,8 @@ def main(argv: list[str] | None = None) -> int:
                 primary = "openai" if args.demo else routing.get("primary", "openai")
                 scope = Scope(backend, model if primary == "openai" else f"{primary}/{model}", str(root))
                 store = stack.enter_context(open_session_db(None if ephemeral else database, scope))
+                store.profile = None if ephemeral else database.parent.resolve()
+                store.explicit_project = args.project_name
                 store.explicit_effort = args.reasoning_effort
                 store.explicit_route = primary != "openai" or args.model is not None or args.provider is not None
                 if args.list_sessions:
@@ -802,7 +807,7 @@ def main(argv: list[str] | None = None) -> int:
                     )
                     review_settings = replace(review_settings, memory_interval=memory_interval)
                     if agent.registry.memory_store and not local and not experiment:
-                        print("프로필 기억 · 작업 폴더 간 공유하며 모델에 전송합니다. "
+                        print("프로필 기억 · 같은 프로필의 작업 폴더 간 공유하며 모델에 전송합니다. "
                               "쓰기 승인 설정은 /memory approval로 확인하세요.", file=sys.stderr)
                 cli.activate(conversation)
                 if workspace:

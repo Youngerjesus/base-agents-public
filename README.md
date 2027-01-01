@@ -62,7 +62,7 @@ tools.prompt = build_system_prompt(
 
 with OpenAI(max_retries=0) as client:
     model = ResponsesModel(client, "gpt-5.4-mini", tools, trace=lambda _: None)
-    agent = AIAgent(model, max_model_calls=3, registry=tools, trace=lambda _: None)
+    agent = AIAgent(model, max_model_calls=3, registry=tools, trace=lambda _: None, project_name="inventory")
     print(agent.run_conversation("How many units of A1 are available?"))
 ```
 
@@ -71,6 +71,43 @@ Set `OPENAI_API_KEY` in your environment and run `uv run python main.py`. This s
 **Your functions run with your application's privileges.** A new `ToolRegistry()` starts empty. It does not add CLI tools or permission prompts. Validate the caller's authorization in your function before accessing data or changing state. The default trace can print function arguments.
 
 To use another model, pass a callable that accepts the message history and returns text or a `ToolCall`. The [offline stock example](examples/stock_agent.py) demonstrates that interface.
+
+## Keep a transcript when extending an agent
+
+**Give each job a session and every specialist a role in that session.** Check that every expected role has a record, including roles called directly by your scheduler. Save a rejected draft and the reason for rejection before you replace it. A completed model call alone cannot tell you whether a draft passed validation.
+
+The CLI records the main agent and delegated children automatically. On macOS and Linux it uses `~/.<project>/base_agents/`. The default name comes from the nearest Git root or the workspace directory. Use `--project-name inventory` for a stable name across worktrees. Give unrelated projects distinct names. An explicit project name takes precedence over `HERMES_CLONE_HOME`, which still selects an exact directory when set. Existing `~/.hermes_clone` profiles stay in place.
+
+| Location under the profile | Contents |
+| --- | --- |
+| `state.db` | CLI session history and delegation state |
+| `memories/` | Shared memory within this profile when enabled |
+| `transcripts/<session_id>/main.jsonl` | Main agent runs, including resumed turns |
+| `transcripts/<session_id>/subagents/<agent_id>.jsonl` | One file per child or direct specialist, with a new run ID for each attempt |
+
+In Python, pass `project_name="inventory"` to a single `AIAgent` and inspect `agent.transcript.path`. For a fixed workflow, create a root log once per job and reuse each child log across attempts. Pass it explicitly to worker threads. The following example runs offline.
+
+```python
+from youngerjesus_base_agents import AIAgent, Transcript
+
+job = Transcript.for_project("inventory")
+expert = job.child("inventory-expert")
+judge = job.child("validator")
+with job.run():
+    agent = AIAgent(lambda history: "417", 1, transcript=expert)
+    draft = agent.run_conversation("Report the count with a source.")
+    with judge.run():
+        ok = "[card.txt]" in draft
+        judge.validation(draft, accepted=ok, reason="source cited" if ok else "missing source")
+print(job.path.parent)
+```
+
+Run `uv run python examples/project_transcripts.py` to check six specialists, a lead, a validator and a matching step. The example checks a rejection followed by acceptance. When adapting it, compare the expected roles and attempts with the files actually written.
+
+- Follow `session_id`, `parent_id`, `agent_id`, `run_id` and UTC timestamps. Inspect `ModelRequest`, `ModelResponse` and `ModelStream` for provider JSON, intermediate text and any returned reasoning summaries or signed blocks. An encrypted item or an empty summary cannot reveal private reasoning. Label inferred motives as hypotheses.
+- Match `ToolCall`, `ToolOutput` and `ToolResult` by call ID to compare the original output with the result passed back to the model. Inspect `Validation` for decisions and reasons. A call may end with `Failed` or `Interrupted`. The ordinary trace and `/agents log` omit detailed bodies.
+- A custom callable exposes its history and return value. To capture an external SDK request and JSON response, call `role.call(body, send)` inside `with role.run():`. Add credentials inside `send`. Calls outside a transcript scope without a project or transcript have no automatic Python recording. Your app still owns conversation history and resumption.
+- Files use owner-only permissions on POSIX systems. The recorder excludes HTTP authentication headers and masks detected secrets. Personal information and file contents can remain in plaintext. Keep the profile private and outside version control. Recording errors stop the affected run. Stream events are saved together on completion or a handled interruption, so a hard process kill can lose buffered events.
 
 ## Choose reasoning effort
 
@@ -135,7 +172,7 @@ Editing does not automatically enable the shell. Add `--terminal` for sandboxed 
 | Persistent CLI sessions and file tools | Yes | Yes | Use WSL |
 | Sandboxed shell and Python execution | Requires `sandbox-exec` | Unavailable | Unavailable |
 
-Windows demos use in-memory sessions. On macOS and Linux the default profile is `~/.hermes_clone`. Set `HERMES_CLONE_HOME` to use a separate profile. Some runtime messages and code comments are in Korean.
+Windows demos use in-memory sessions. File-backed transcripts require macOS, Linux or WSL. See [project profiles](#keep-a-transcript-when-extending-an-agent). Some runtime messages and code comments are in Korean.
 
 ## Explore the implementation
 

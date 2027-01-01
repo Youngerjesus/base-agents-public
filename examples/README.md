@@ -1,11 +1,12 @@
 # Examples
 
-Run these commands from the repository root after following the [setup instructions](../README.md#run-it-locally). Both examples work offline by default.
+Run these commands from the repository root after following the [setup instructions](../README.md#run-it-locally). The examples work offline by default.
 
 | Command | What to watch |
 | --- | --- |
 | `uv run python examples/stock_agent.py` | A deterministic model requests a real Python function. Check the result and the call ID. |
 | `uv run python examples/conversation.py` | The caller stores a completed turn, then passes it to a second call. |
+| `uv run python examples/project_transcripts.py` | Verify nine direct roles and a rejected draft. See [transcript setup](../README.md#keep-a-transcript-when-extending-an-agent). |
 | `uv run python examples/stock_agent.py --live` | An OpenAI model chooses the tool. This sends the prompt, tool schema and result to OpenAI and incurs charges. |
 
 ## Adapt the stock example
